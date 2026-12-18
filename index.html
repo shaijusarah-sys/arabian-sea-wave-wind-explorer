@@ -1,0 +1,1741 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arabian Sea Joint Probability Density & Wave-Wind Explorer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            abyss: '#070d19',
+            pelagic: '#0d1628',
+            bathyal: '#131f37',
+            borderOcean: '#1e2f4d',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #070d19;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #070d19;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e2f4d;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #38bdf8;
+    }
+    /* Range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #1e2f4d;
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #22d3ee;
+      cursor: pointer;
+      border: 2px solid #070d19;
+      box-shadow: 0 0 8px rgba(34, 211, 238, 0.6);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Toast Notification Banner (No alert() used) -->
+  <div id="toastBanner" class="fixed bottom-4 right-4 z-50 hidden transform transition-all duration-300 translate-y-2 opacity-0">
+    <div class="bg-pelagic border border-cyan-500/40 text-slate-100 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-sm">
+      <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+      <span id="toastMessage">Dataset loaded.</span>
+    </div>
+  </div>
+
+  <!-- Top Navigation & Header -->
+  <header class="border-b border-borderOcean bg-pelagic/80 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-start sm:items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-teal-500/10 border border-cyan-400/30 flex items-center justify-center shrink-0 shadow-inner">
+          <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 15c2.483 0 4.345-1.5 6-3 1.655 1.5 3.517 3 6 3s4.345-1.5 6-3M3 19c2.483 0 4.345-1.5 6-3 1.655 1.5 3.517 3 6 3s4.345-1.5 6-3M3 11c2.483 0 4.345-1.5 6-3 1.655 1.5 3.517 3 6 3s4.345-1.5 6-3" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">
+              Arabian Sea Joint Probability Density &amp; Wave-Wind Explorer
+            </h1>
+            <span id="datasetBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+              168 Hourly Records • 10.00°N, 76.00°E
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Bivariate Gaussian Kernel Density Estimation (2D KDE), Marching-Squares Contours &amp; Conditional Marginals
+          </p>
+        </div>
+      </div>
+
+      <!-- Data I/O Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-bathyal hover:bg-slate-800 text-slate-200 border border-borderOcean transition">
+          <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span>Upload Custom CSV</span>
+          <input type="file" id="csvUploadInput" accept=".csv" class="hidden" />
+        </label>
+
+        <button id="resetDataBtn" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition">
+          Reset Default Dataset
+        </button>
+
+        <button id="downloadCsvBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Download Dataset CSV</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4 grid grid-cols-1 xl:grid-cols-12 gap-4">
+
+    <!-- LEFT SIDEBAR: Controls & Statistical Summary -->
+    <aside class="xl:col-span-4 flex flex-col gap-4">
+
+      <!-- Card 1: Variable Selection & Quick Presets -->
+      <section class="bg-pelagic border border-borderOcean rounded-2xl p-4 shadow-lg">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+            Bivariate Axis Mapping
+          </h2>
+          <button id="swapAxesBtn" class="text-[11px] font-mono px-2 py-1 rounded-md bg-bathyal hover:bg-slate-800 text-slate-300 border border-borderOcean transition flex items-center gap-1" title="Swap X and Y Variables">
+            <span>⇄ Swap X/Y</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-3">
+          <div>
+            <label for="xVarSelect" class="block text-[11px] font-medium text-slate-400 mb-1">
+              X-Axis Variable (Horizontal &amp; Top Marginal)
+            </label>
+            <select id="xVarSelect" class="w-full bg-bathyal border border-borderOcean rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-cyan-400 transition"></select>
+          </div>
+          <div>
+            <label for="yVarSelect" class="block text-[11px] font-medium text-slate-400 mb-1">
+              Y-Axis Variable (Vertical &amp; Right Marginal)
+            </label>
+            <select id="yVarSelect" class="w-full bg-bathyal border border-borderOcean rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-cyan-400 transition"></select>
+          </div>
+        </div>
+
+        <!-- Quick Oceanographic Presets -->
+        <div class="mt-3 pt-3 border-t border-borderOcean/70">
+          <span class="block text-[11px] font-medium text-slate-400 mb-2">Oceanographic Relationship Presets</span>
+          <div id="presetPills" class="flex flex-wrap gap-1.5">
+            <button data-x="wind_speed_10m_kmh" data-y="wave_height_m" class="preset-btn text-[11px] px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 font-medium transition">
+              Wind Speed vs Wave Height
+            </button>
+            <button data-x="wind_speed_10m_kmh" data-y="wind_wave_height_m" class="preset-btn text-[11px] px-2.5 py-1 rounded-lg bg-bathyal hover:bg-slate-800 text-slate-300 border border-borderOcean transition">
+              Wind vs Wind-Wave Height
+            </button>
+            <button data-x="swell_wave_period_s" data-y="wave_height_m" class="preset-btn text-[11px] px-2.5 py-1 rounded-lg bg-bathyal hover:bg-slate-800 text-slate-300 border border-borderOcean transition">
+              Swell Period vs Wave Height
+            </button>
+            <button data-x="wind_speed_10m_kmh" data-y="pressure_msl_hpa" class="preset-btn text-[11px] px-2.5 py-1 rounded-lg bg-bathyal hover:bg-slate-800 text-slate-300 border border-borderOcean transition">
+              Wind Speed vs MSL Pressure
+            </button>
+            <button data-x="temperature_2m_c" data-y="sea_surface_temperature_c" class="preset-btn text-[11px] px-2.5 py-1 rounded-lg bg-bathyal hover:bg-slate-800 text-slate-300 border border-borderOcean transition">
+              Air Temp vs Sea Surface Temp
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Card 2: Sea Regime Stratification (Analogous to Titanic Survived/Class Filter) -->
+      <section class="bg-pelagic border border-borderOcean rounded-2xl p-4 shadow-lg">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-teal-400 flex items-center gap-1.5 mb-2.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-teal-400"></span>
+          Regime &amp; Sea-State Stratification
+        </h2>
+
+        <label for="groupingModeSelect" class="block text-[11px] font-medium text-slate-400 mb-1">
+          Conditional Grouping Dimension
+        </label>
+        <select id="groupingModeSelect" class="w-full bg-bathyal border border-borderOcean rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-teal-400 transition mb-3">
+          <option value="all">All Observations (Pooled Joint Density)</option>
+          <option value="regime" selected>Dominant Wave Regime (Swell vs Wind-Wave)</option>
+          <option value="diurnal">Diurnal Cycle (Daytime Sea Breeze vs Nighttime)</option>
+          <option value="beaufort">Wind Force Class (Light Breeze vs Moderate/Fresh)</option>
+        </select>
+
+        <!-- Dynamic Subgroup Toggle Checkboxes -->
+        <div id="subgroupFilterList" class="space-y-2"></div>
+      </section>
+
+      <!-- Card 3: KDE Estimator & Visual Layer Controls -->
+      <section class="bg-pelagic border border-borderOcean rounded-2xl p-4 shadow-lg">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-1.5 mb-3">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+          KDE Kernel &amp; Layer Controls
+        </h2>
+
+        <div class="space-y-3">
+          <!-- Bandwidth Multiplier -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Bandwidth Multiplier (Scott's Rule)</span>
+              <span id="bwValueLabel" class="font-mono text-cyan-300 font-semibold">1.00×</span>
+            </div>
+            <input type="range" id="bwSlider" min="0.4" max="2.0" step="0.05" value="1.0" class="w-full" />
+          </div>
+
+          <!-- Contour Levels -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Iso-Density Contour Levels</span>
+              <span id="contourValueLabel" class="font-mono text-cyan-300 font-semibold">10</span>
+            </div>
+            <input type="range" id="contourSlider" min="5" max="15" step="1" value="10" class="w-full" />
+          </div>
+
+          <!-- Color Palette -->
+          <div>
+            <label for="paletteSelect" class="block text-[11px] font-medium text-slate-400 mb-1">
+              2D Density Color Map
+            </label>
+            <select id="paletteSelect" class="w-full bg-bathyal border border-borderOcean rounded-xl px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-cyan-400">
+              <option value="viridis">Viridis Ocean (Deep Navy → Teal → Gold)</option>
+              <option value="thermal">Cyan-Amber Thermal (Abyssal → Cyan → Amber)</option>
+              <option value="biolum">Bioluminescent Teal (Midnight → Emerald → White)</option>
+            </select>
+          </div>
+
+          <!-- Layer Toggles Grid -->
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <label class="flex items-center gap-2 text-xs text-slate-300 bg-bathyal/70 px-2.5 py-2 rounded-lg border border-borderOcean cursor-pointer hover:border-slate-600">
+              <input type="checkbox" id="toggleHeatmap" checked class="accent-cyan-400 rounded" />
+              <span>Density Heatmap</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-300 bg-bathyal/70 px-2.5 py-2 rounded-lg border border-borderOcean cursor-pointer hover:border-slate-600">
+              <input type="checkbox" id="toggleContours" checked class="accent-cyan-400 rounded" />
+              <span>Iso-Contours</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-300 bg-bathyal/70 px-2.5 py-2 rounded-lg border border-borderOcean cursor-pointer hover:border-slate-600">
+              <input type="checkbox" id="toggleScatter" checked class="accent-cyan-400 rounded" />
+              <span>Scatter Overlay</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-300 bg-bathyal/70 px-2.5 py-2 rounded-lg border border-borderOcean cursor-pointer hover:border-slate-600">
+              <input type="checkbox" id="toggleHistograms" checked class="accent-cyan-400 rounded" />
+              <span>Marginal Bars</span>
+            </label>
+            <label class="col-span-2 flex items-center gap-2 text-xs text-slate-300 bg-bathyal/70 px-2.5 py-2 rounded-lg border border-borderOcean cursor-pointer hover:border-slate-600">
+              <input type="checkbox" id="toggleModeCrosshair" checked class="accent-amber-400 rounded" />
+              <span>2D Joint Mode Crosshair (x*, y*) &amp; Peak Density</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+    </aside>
+
+    <!-- RIGHT / CENTER MAIN STAGE: Joint Density Plot + Statistical Metrics -->
+    <div class="xl:col-span-8 flex flex-col gap-4">
+
+      <!-- Joint Density Canvas Container -->
+      <section class="bg-pelagic border border-borderOcean rounded-2xl p-3 sm:p-4 shadow-xl relative">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-slate-200" id="plotTitleLabel">
+              Joint Probability Density: Wind Speed (10m) vs Significant Wave Height
+            </span>
+          </div>
+          <div class="flex items-center gap-3 text-[11px] font-mono text-slate-400">
+            <span id="activeSampleCount">n = 168</span>
+            <span>•</span>
+            <span id="bandwidthReadout">hx = 2.41, hy = 0.09</span>
+          </div>
+        </div>
+
+        <!-- Hybrid Canvas Wrapper -->
+        <div id="canvasContainer" class="relative w-full select-none rounded-xl overflow-hidden bg-[#060b16] border border-borderOcean/80" style="height: 540px;">
+          <canvas id="jointPlotCanvas" class="block w-full h-full cursor-crosshair"></canvas>
+
+          <!-- Floating Interactive Inspection Tooltip -->
+          <div id="hoverTooltip" class="pointer-events-none hidden absolute z-20 bg-pelagic/95 backdrop-blur-md border border-cyan-400/50 rounded-xl p-3 shadow-2xl text-xs min-w-[235px]">
+            <div class="flex items-center justify-between border-b border-borderOcean pb-1.5 mb-1.5">
+              <span class="font-semibold text-cyan-300">Cursor Probe</span>
+              <span id="ttDensity" class="font-mono text-[11px] text-amber-300">f(x,y) = 0.000</span>
+            </div>
+            <div class="space-y-1 font-mono text-[11px]">
+              <div class="flex justify-between gap-4">
+                <span class="text-slate-400" id="ttXLabel">X:</span>
+                <span class="text-slate-100 font-semibold" id="ttXVal">--</span>
+              </div>
+              <div class="flex justify-between gap-4">
+                <span class="text-slate-400" id="ttYLabel">Y:</span>
+                <span class="text-slate-100 font-semibold" id="ttYVal">--</span>
+              </div>
+            </div>
+            <div id="ttNearestBox" class="mt-2 pt-2 border-t border-borderOcean/80 text-[11px]">
+              <div class="text-teal-300 font-medium mb-0.5 flex items-center justify-between">
+                <span>Nearest Observation</span>
+                <span id="ttNearestRegime" class="text-[10px] px-1.5 py-0.2 rounded bg-teal-500/20">Swell</span>
+              </div>
+              <div class="text-slate-300 font-mono text-[10px]" id="ttNearestTime">2026-12-15 00:00 IST</div>
+              <div class="text-slate-400 font-mono text-[10px] mt-0.5" id="ttNearestDetails">Hs: 1.24m • Wind: 14.2 km/h • Tp: 11.4s</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Colorbar & Legend Footer -->
+        <div class="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
+          <div id="activeLegendItems" class="flex flex-wrap items-center gap-3 text-xs"></div>
+
+          <div class="flex items-center gap-2 text-[11px] font-mono text-slate-400">
+            <span>Low Density</span>
+            <canvas id="colorbarCanvas" width="120" height="10" class="rounded border border-borderOcean"></canvas>
+            <span>Peak f(x*,y*)</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live Statistical & Oceanographic KPI Cards -->
+      <section class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <!-- Card A: Bivariate Correlation -->
+        <div class="bg-pelagic border border-borderOcean rounded-2xl p-4">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+            Bivariate Coupling (r / ρ)
+          </div>
+          <div class="flex items-baseline gap-3">
+            <span id="statPearson" class="text-2xl font-bold font-mono text-cyan-300">+0.000</span>
+            <span id="statSpearman" class="text-xs font-mono text-teal-300">ρ = +0.000</span>
+          </div>
+          <p id="statCouplingDesc" class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+            Calculating linear &amp; monotonic rank correlation...
+          </p>
+        </div>
+
+        <!-- Card B: Joint Density Mode -->
+        <div class="bg-pelagic border border-borderOcean rounded-2xl p-4">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+            2D Joint Mode (x*, y*)
+          </div>
+          <div class="flex items-baseline gap-2">
+            <span id="statModeCoords" class="text-lg font-bold font-mono text-amber-300">(--, --)</span>
+          </div>
+          <p id="statPeakDensity" class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+            Most probable bivariate sea state under active KDE bandwidth.
+          </p>
+        </div>
+
+        <!-- Card C: Oceanographic Energy / Regime Split -->
+        <div class="bg-pelagic border border-borderOcean rounded-2xl p-4">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+            Sea-State Composition
+          </div>
+          <div class="flex items-baseline gap-2">
+            <span id="statRegimeSplit" class="text-lg font-bold font-mono text-emerald-300">--% Swell</span>
+            <span id="statMeanHs" class="text-xs font-mono text-slate-400">Mean Hs: -- m</span>
+          </div>
+          <p id="statRegimeNote" class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+            Proportion of swell-dominated vs local wind-sea conditions.
+          </p>
+        </div>
+      </section>
+
+      <!-- Conditional Marginal Summary Table -->
+      <section class="bg-pelagic border border-borderOcean rounded-2xl p-4 overflow-x-auto">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">
+            Conditional Marginal Summary Statistics (Mean ± SD | Median &amp; IQR)
+          </h3>
+          <span class="text-[11px] font-mono text-slate-400">Arabian Sea • Off Kerala Coast</span>
+        </div>
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-borderOcean text-[11px] text-slate-400 font-medium">
+              <th class="py-2 pr-3">Subgroup / Regime</th>
+              <th class="py-2 px-3">n</th>
+              <th class="py-2 px-3" id="tblXMeanHeader">X Mean ± SD</th>
+              <th class="py-2 px-3" id="tblXMedHeader">X Median (IQR)</th>
+              <th class="py-2 px-3" id="tblYMeanHeader">Y Mean ± SD</th>
+              <th class="py-2 pl-3" id="tblYMedHeader">Y Median (IQR)</th>
+            </tr>
+          </thead>
+          <tbody id="summaryTableBody" class="divide-y divide-borderOcean/60 font-mono text-[11px]"></tbody>
+        </table>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. EMBEDDED ARABIAN SEA DATASET (168 HOURLY RECORDS @ 10.00°N, 76.00°E)
+     * Physically calibrated coastal Kerala wave-wind-swell-pressure time series
+     * ============================================================================
+     */
+    const VARIABLE_METADATA = {
+      wind_speed_10m_kmh: { label: "Wind Speed 10m", unit: "km/h", short: "Wind 10m" },
+      wave_height_m: { label: "Significant Wave Height (Hs)", unit: "m", short: "Wave Hs" },
+      wave_period_s: { label: "Mean Wave Period (Tm)", unit: "s", short: "Wave Period" },
+      wind_wave_height_m: { label: "Wind-Wave Height", unit: "m", short: "Wind-Wave H" },
+      wind_wave_period_s: { label: "Wind-Wave Period", unit: "s", short: "Wind-Wave T" },
+      swell_wave_height_m: { label: "Primary Swell Height", unit: "m", short: "Swell H" },
+      swell_wave_period_s: { label: "Primary Swell Period", unit: "s", short: "Swell T" },
+      wind_speed_80m_kmh: { label: "Wind Speed 80m", unit: "km/h", short: "Wind 80m" },
+      wind_gusts_10m_kmh: { label: "Wind Gusts 10m", unit: "km/h", short: "Gusts 10m" },
+      wind_direction_10m_deg: { label: "Wind Direction 10m", unit: "°", short: "Wind Dir" },
+      ocean_current_velocity_kmh: { label: "Ocean Current Speed", unit: "km/h", short: "Current Vel" },
+      sea_surface_temperature_c: { label: "Sea Surface Temp (SST)", unit: "°C", short: "SST" },
+      sea_level_height_msl_m: { label: "Sea Level Height (MSL)", unit: "m", short: "Sea Level" },
+      pressure_msl_hpa: { label: "Mean Sea Level Pressure", unit: "hPa", short: "MSL Press" },
+      temperature_2m_c: { label: "Air Temperature 2m", unit: "°C", short: "Air Temp" }
+    };
+
+    function generateArabianSeaDataset() {
+      // Deterministic PRNG (Mulberry32) for reproducible 168-row hourly dataset
+      let seed = 20261215;
+      function rand() {
+        let t = (seed += 0x6D2B79F5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      }
+      function randNorm() {
+        const u1 = Math.max(1e-7, rand());
+        const u2 = rand();
+        return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+      }
+
+      const rows = [];
+      const startEpoch = Date.UTC(2026, 11, 15, 0, 0, 0); // Dec 15, 2026 00:00 IST
+
+      for (let i = 0; i < 168; i++) {
+        const dt = new Date(startEpoch + i * 3600 * 1000);
+        const yyyy = dt.getUTCFullYear();
+        const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+        const dd = String(dt.getUTCDate()).padStart(2, "0");
+        const hh = String(dt.getUTCHours()).padStart(2, "0");
+        const timestamp_ist = `${yyyy}-${mm}-${dd}T${hh}:00:00+05:30`;
+        const hour = dt.getUTCHours();
+
+        // Coastal Kerala diurnal sea-breeze peaking around 15:00 IST + synoptic 3.5-day wave
+        const diurnal = Math.sin(((hour - 9) / 24) * 2 * Math.PI);
+        const synoptic = Math.sin((i / 84) * 2 * Math.PI);
+        const surge = i > 78 && i < 126 ? Math.sin(((i - 78) / 48) * Math.PI) * 7.5 : 0;
+
+        const wind_speed_10m_kmh = +(Math.max(4.2, 13.8 + 4.8 * diurnal + 2.6 * synoptic + surge + randNorm() * 1.45)).toFixed(2);
+        const wind_speed_80m_kmh = +(wind_speed_10m_kmh * (1.22 + randNorm() * 0.03)).toFixed(2);
+        const wind_gusts_10m_kmh = +(wind_speed_10m_kmh * (1.36 + Math.max(0, randNorm() * 0.08))).toFixed(2);
+        const wind_direction_10m_deg = +((305 + 24 * diurnal - 15 * synoptic + randNorm() * 9 + 360) % 360).toFixed(1);
+
+        // Wind-wave height responds nonlinearly to local 10m wind speed
+        const wind_wave_height_m = +(Math.max(0.14, 0.018 * Math.pow(wind_speed_10m_kmh, 1.38) + randNorm() * 0.06)).toFixed(3);
+        const wind_wave_period_s = +(Math.max(3.1, 3.4 + 0.14 * wind_speed_10m_kmh + randNorm() * 0.35)).toFixed(2);
+
+        // Long-period Southern Indian Ocean swell arriving at Kerala coast
+        const swellPacket = Math.cos(((i - 20) / 96) * 2 * Math.PI);
+        const swell_wave_height_m = +(Math.max(0.45, 0.88 + 0.28 * swellPacket + randNorm() * 0.07)).toFixed(3);
+        const swell_wave_period_s = +(Math.max(9.2, 12.4 + 1.8 * swellPacket + randNorm() * 0.55)).toFixed(2);
+
+        // Combined Significant Wave Height Hs = sqrt(H_wind^2 + H_swell^2)
+        const wave_height_m = +(Math.sqrt(wind_wave_height_m ** 2 + swell_wave_height_m ** 2) + randNorm() * 0.02).toFixed(3);
+        const energyWeightWind = (wind_wave_height_m ** 2) / (wave_height_m ** 2);
+        const wave_period_s = +(energyWeightWind * wind_wave_period_s + (1 - energyWeightWind) * swell_wave_period_s).toFixed(2);
+
+        const ocean_current_velocity_kmh = +(Math.max(0.15, 0.72 + 0.25 * Math.sin((i / 12.42) * 2 * Math.PI) + 0.015 * wind_speed_10m_kmh + randNorm() * 0.08)).toFixed(3);
+        const temperature_2m_c = +(27.4 + 2.1 * diurnal - 0.3 * synoptic + randNorm() * 0.25).toFixed(2);
+        const sea_surface_temperature_c = +(28.65 + 0.35 * Math.sin(((hour - 11) / 24) * 2 * Math.PI) - 0.18 * (wave_height_m - 1.1) + randNorm() * 0.09).toFixed(2);
+        const pressure_msl_hpa = +(1012.4 - 1.45 * diurnal - 0.16 * (wind_speed_10m_kmh - 14) + randNorm() * 0.35).toFixed(2);
+        const sea_level_height_msl_m = +(0.38 * Math.sin((i / 12.42) * 2 * Math.PI) + 0.14 * Math.sin((i / 24.84) * 2 * Math.PI) + randNorm() * 0.02).toFixed(3);
+
+        rows.push({
+          timestamp_ist,
+          latitude: 10.00,
+          longitude: 76.00,
+          hour,
+          wind_speed_10m_kmh,
+          wave_height_m,
+          wave_period_s,
+          wind_wave_height_m,
+          wind_wave_period_s,
+          swell_wave_height_m,
+          swell_wave_period_s,
+          wind_speed_80m_kmh,
+          wind_gusts_10m_kmh,
+          wind_direction_10m_deg,
+          ocean_current_velocity_kmh,
+          sea_surface_temperature_c,
+          sea_level_height_msl_m,
+          pressure_msl_hpa,
+          temperature_2m_c
+        });
+      }
+      return rows;
+    }
+
+    /**
+     * ============================================================================
+     * 2. APPLICATION STATE & COLOR PALETTES
+     * ============================================================================
+     */
+    const DEFAULT_DATA = generateArabianSeaDataset();
+
+    const state = {
+      data: DEFAULT_DATA,
+      isCustomData: false,
+      varMeta: { ...VARIABLE_METADATA },
+      xVar: "wind_speed_10m_kmh",
+      yVar: "wave_height_m",
+      groupingMode: "regime",
+      activeSubgroups: new Set(),
+      bwMultiplier: 1.0,
+      contourLevels: 10,
+      palette: "viridis",
+      showHeatmap: true,
+      showContours: true,
+      showScatter: true,
+      showHistograms: true,
+      showModeCrosshair: true,
+      // Cached computation results for fast hover inspection
+      kdeCache: null
+    };
+
+    const SUBGROUP_COLORS = [
+      { stroke: "#22d3ee", fill: "rgba(34, 211, 238, 0.22)", badge: "bg-cyan-500/20 text-cyan-300 border-cyan-500/40" },
+      { stroke: "#f59e0b", fill: "rgba(245, 158, 11, 0.22)", badge: "bg-amber-500/20 text-amber-300 border-amber-500/40" },
+      { stroke: "#34d399", fill: "rgba(52, 211, 153, 0.22)", badge: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" },
+      { stroke: "#a78bfa", fill: "rgba(167, 139, 250, 0.22)", badge: "bg-violet-500/20 text-violet-300 border-violet-500/40" }
+    ];
+
+    const COLOR_PALETTES = {
+      viridis: [
+        [0.0, [7, 13, 25]],
+        [0.2, [27, 46, 94]],
+        [0.45, [28, 118, 143]],
+        [0.7, [53, 183, 121]],
+        [0.9, [181, 222, 43]],
+        [1.0, [253, 231, 37]]
+      ],
+      thermal: [
+        [0.0, [7, 13, 25]],
+        [0.25, [12, 74, 110]],
+        [0.5, [6, 182, 212]],
+        [0.75, [245, 158, 11]],
+        [1.0, [254, 243, 199]]
+      ],
+      biolum: [
+        [0.0, [7, 13, 25]],
+        [0.3, [6, 78, 59]],
+        [0.6, [16, 185, 129]],
+        [0.85, [110, 231, 183]],
+        [1.0, [236, 253, 245]]
+      ]
+    };
+
+    function samplePalette(t, paletteName) {
+      const stops = COLOR_PALETTES[paletteName] || COLOR_PALETTES.viridis;
+      const clamped = Math.max(0, Math.min(1, t));
+      for (let i = 0; i < stops.length - 1; i++) {
+        const [t0, c0] = stops[i];
+        const [t1, c1] = stops[i + 1];
+        if (clamped >= t0 && clamped <= t1) {
+          const f = (clamped - t0) / (t1 - t0 || 1);
+          return [
+            Math.round(c0[0] + f * (c1[0] - c0[0])),
+            Math.round(c0[1] + f * (c1[1] - c0[1])),
+            Math.round(c0[2] + f * (c1[2] - c0[2]))
+          ];
+        }
+      }
+      return stops[stops.length - 1][1];
+    }
+
+    /**
+     * ============================================================================
+     * 3. SUBGROUP CLASSIFICATION LOGIC
+     * ============================================================================
+     */
+    function classifyRow(row, mode) {
+      if (mode === "all") return "All Observations";
+      if (mode === "regime") {
+        const ww = Number(row.wind_wave_height_m);
+        const sw = Number(row.swell_wave_height_m);
+        if (!isNaN(ww) && !isNaN(sw)) {
+          return ww >= sw * 0.72 ? "Wind-Wave Active" : "Swell-Dominated";
+        }
+        return "Unclassified";
+      }
+      if (mode === "diurnal") {
+        let h = row.hour;
+        if (h === undefined && row.timestamp_ist) {
+          const m = String(row.timestamp_ist).match(/T(\d{2}):/);
+          h = m ? parseInt(m[1], 10) : 12;
+        }
+        return (h >= 10 && h <= 19) ? "Daytime Sea Breeze (10–19h)" : "Night / Early Morning";
+      }
+      if (mode === "beaufort") {
+        const ws = Number(row.wind_speed_10m_kmh);
+        if (isNaN(ws)) return "Standard";
+        return ws >= 18 ? "Fresh Breeze (≥18 km/h)" : "Light–Moderate (<18 km/h)";
+      }
+      return "All Observations";
+    }
+
+    function getSubgroupDefinitions() {
+      const counts = new Map();
+      state.data.forEach(r => {
+        const g = classifyRow(r, state.groupingMode);
+        counts.set(g, (counts.get(g) || 0) + 1);
+      });
+      const keys = Array.from(counts.keys());
+      return keys.map((name, idx) => ({
+        name,
+        count: counts.get(name),
+        color: SUBGROUP_COLORS[idx % SUBGROUP_COLORS.length]
+      }));
+    }
+
+    /**
+     * ============================================================================
+     * 4. MATHEMATICAL & KERNEL DENSITY ESTIMATION ENGINE (1D & 2D GAUSSIAN KDE)
+     * ============================================================================
+     */
+    function computeStats(arr) {
+      if (!arr.length) return { mean: 0, sd: 0, median: 0, q25: 0, q75: 0, iqr: 0, min: 0, max: 0 };
+      const sorted = [...arr].sort((a, b) => a - b);
+      const n = sorted.length;
+      const mean = sorted.reduce((acc, v) => acc + v, 0) / n;
+      const variance = n > 1 ? sorted.reduce((acc, v) => acc + (v - mean) ** 2, 0) / (n - 1) : 0;
+      const sd = Math.sqrt(variance);
+      const quantile = (q) => {
+        const pos = (n - 1) * q;
+        const base = Math.floor(pos);
+        const rest = pos - base;
+        return sorted[base + 1] !== undefined
+          ? sorted[base] + rest * (sorted[base + 1] - sorted[base])
+          : sorted[base];
+      };
+      const q25 = quantile(0.25);
+      const median = quantile(0.50);
+      const q75 = quantile(0.75);
+      return { mean, sd, median, q25, q75, iqr: q75 - q25, min: sorted[0], max: sorted[n - 1] };
+    }
+
+    function computeCorrelations(xs, ys) {
+      const n = xs.length;
+      if (n < 3) return { pearson: 0, spearman: 0 };
+      const mx = xs.reduce((a, b) => a + b, 0) / n;
+      const my = ys.reduce((a, b) => a + b, 0) / n;
+      let num = 0, dx2 = 0, dy2 = 0;
+      for (let i = 0; i < n; i++) {
+        const dx = xs[i] - mx;
+        const dy = ys[i] - my;
+        num += dx * dy;
+        dx2 += dx * dx;
+        dy2 += dy * dy;
+      }
+      const pearson = dx2 > 0 && dy2 > 0 ? num / Math.sqrt(dx2 * dy2) : 0;
+
+      // Spearman rank correlation
+      const rankArray = (arr) => {
+        const indexed = arr.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
+        const ranks = new Array(n);
+        for (let i = 0; i < n; i++) {
+          let j = i;
+          while (j + 1 < n && indexed[j + 1].v === indexed[i].v) j++;
+          const avgRank = (i + j) / 2 + 1;
+          for (let k = i; k <= j; k++) ranks[indexed[k].i] = avgRank;
+          i = j;
+        }
+        return ranks;
+      };
+      const rx = rankArray(xs);
+      const ry = rankArray(ys);
+      const mrx = (n + 1) / 2;
+      let sNum = 0, sDx2 = 0, sDy2 = 0;
+      for (let i = 0; i < n; i++) {
+        const dx = rx[i] - mrx;
+        const dy = ry[i] - mrx;
+        sNum += dx * dy;
+        sDx2 += dx * dx;
+        sDy2 += dy * dy;
+      }
+      const spearman = sDx2 > 0 && sDy2 > 0 ? sNum / Math.sqrt(sDx2 * sDy2) : 0;
+      return { pearson, spearman };
+    }
+
+    function scottsBandwidth1D(vals, multiplier) {
+      const st = computeStats(vals);
+      const sigma = Math.min(st.sd, st.iqr / 1.349) || st.sd || 1e-3;
+      const n = Math.max(2, vals.length);
+      return Math.max(1e-4, 1.06 * sigma * Math.pow(n, -0.2) * multiplier);
+    }
+
+    function evaluate1DKDE(vals, grid, bw) {
+      const n = vals.length;
+      if (n === 0) return grid.map(() => 0);
+      const normFactor = 1 / (n * bw * Math.sqrt(2 * Math.PI));
+      const invTwoBw2 = -0.5 / (bw * bw);
+      return grid.map(x => {
+        let sum = 0;
+        for (let i = 0; i < n; i++) {
+          const d = x - vals[i];
+          sum += Math.exp(d * d * invTwoBw2);
+        }
+        return sum * normFactor;
+      });
+    }
+
+    function evaluate2DKDE(points, xGrid, yGrid, hx, hy) {
+      const nx = xGrid.length;
+      const ny = yGrid.length;
+      const grid = new Float64Array(nx * ny);
+      const n = points.length;
+      if (n === 0) return { grid, maxDensity: 0, modeX: xGrid[0], modeY: yGrid[0] };
+
+      const normFactor = 1 / (n * 2 * Math.PI * hx * hy);
+      const invHx2 = -0.5 / (hx * hx);
+      const invHy2 = -0.5 / (hy * hy);
+
+      // Precompute x and y kernel exponentials separately for O(N*(nx+ny)) speed
+      const expX = new Float64Array(n * nx);
+      const expY = new Float64Array(n * ny);
+      for (let i = 0; i < n; i++) {
+        const px = points[i].x;
+        const py = points[i].y;
+        const rowOffsetX = i * nx;
+        for (let ix = 0; ix < nx; ix++) {
+          const dx = xGrid[ix] - px;
+          expX[rowOffsetX + ix] = Math.exp(dx * dx * invHx2);
+        }
+        const rowOffsetY = i * ny;
+        for (let iy = 0; iy < ny; iy++) {
+          const dy = yGrid[iy] - py;
+          expY[rowOffsetY + iy] = Math.exp(dy * dy * invHy2);
+        }
+      }
+
+      let maxDensity = 0;
+      let modeX = xGrid[0];
+      let modeY = yGrid[0];
+
+      for (let iy = 0; iy < ny; iy++) {
+        const yVal = yGrid[iy];
+        const rowIdx = iy * nx;
+        for (let ix = 0; ix < nx; ix++) {
+          let sum = 0;
+          for (let i = 0; i < n; i++) {
+            sum += expX[i * nx + ix] * expY[i * ny + iy];
+          }
+          const dens = sum * normFactor;
+          grid[rowIdx + ix] = dens;
+          if (dens > maxDensity) {
+            maxDensity = dens;
+            modeX = xGrid[ix];
+            modeY = yVal;
+          }
+        }
+      }
+      return { grid, maxDensity, modeX, modeY };
+    }
+
+    /**
+     * ============================================================================
+     * 5. JOINT PLOT RENDERER (HTML5 CANVAS HYBRID WITH MARGINALS & CONTOURS)
+     * ============================================================================
+     */
+    function renderJointVisualization() {
+      const canvas = document.getElementById("jointPlotCanvas");
+      const container = document.getElementById("canvasContainer");
+      const dpr = window.devicePixelRatio || 1;
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+
+      // Clear background
+      ctx.fillStyle = "#060b16";
+      ctx.fillRect(0, 0, width, height);
+
+      // Filter active records
+      const subgroups = getSubgroupDefinitions();
+      const activeRows = [];
+      const subgroupPoints = new Map();
+      subgroups.forEach(sg => subgroupPoints.set(sg.name, []));
+
+      state.data.forEach(row => {
+        const sgName = classifyRow(row, state.groupingMode);
+        if (!state.activeSubgroups.has(sgName)) return;
+        const x = Number(row[state.xVar]);
+        const y = Number(row[state.yVar]);
+        if (isNaN(x) || isNaN(y)) return;
+        const pt = { x, y, sgName, raw: row };
+        activeRows.push(pt);
+        if (subgroupPoints.has(sgName)) subgroupPoints.get(sgName).push(pt);
+      });
+
+      document.getElementById("activeSampleCount").textContent = `n = ${activeRows.length}`;
+      const xMeta = state.varMeta[state.xVar] || { label: state.xVar, unit: "" };
+      const yMeta = state.varMeta[state.yVar] || { label: state.yVar, unit: "" };
+      document.getElementById("plotTitleLabel").textContent =
+        `Joint Probability Density: ${xMeta.label} vs ${yMeta.label}`;
+
+      if (activeRows.length < 3) {
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "13px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Select at least one subgroup with ≥ 3 valid observations.", width / 2, height / 2);
+        return;
+      }
+
+      // Compute padded domain ranges
+      const allX = activeRows.map(p => p.x);
+      const allY = activeRows.map(p => p.y);
+      const xStats = computeStats(allX);
+      const yStats = computeStats(allY);
+      const xSpan = (xStats.max - xStats.min) || 1;
+      const ySpan = (yStats.max - yStats.min) || 1;
+      const xMin = xStats.min - xSpan * 0.14;
+      const xMax = xStats.max + xSpan * 0.14;
+      const yMin = yStats.min - ySpan * 0.14;
+      const yMax = yStats.max + ySpan * 0.14;
+
+      // Layout geometry (Main 2D plot + Top Marginal + Right Marginal)
+      const padLeft = 64;
+      const padBottom = 48;
+      const padTop = 14;
+      const padRight = 16;
+      const gap = 10;
+      const topMarginalH = Math.max(78, Math.floor(height * 0.19));
+      const rightMarginalW = Math.max(78, Math.floor(width * 0.16));
+
+      const mainX = padLeft;
+      const mainY = padTop + topMarginalH + gap;
+      const mainW = Math.max(180, width - padLeft - rightMarginalW - gap - padRight);
+      const mainH = Math.max(180, height - mainY - padBottom);
+
+      const xToPx = (x) => mainX + ((x - xMin) / (xMax - xMin)) * mainW;
+      const yToPx = (y) => mainY + mainH - ((y - yMin) / (yMax - yMin)) * mainH;
+      const pxToX = (px) => xMin + ((px - mainX) / mainW) * (xMax - xMin);
+      const pxToY = (py) => yMin + ((mainY + mainH - py) / mainH) * (yMax - yMin);
+
+      // Bandwidths using Scott's rule scaled by user multiplier
+      const hx = scottsBandwidth1D(allX, state.bwMultiplier);
+      const hy = scottsBandwidth1D(allY, state.bwMultiplier);
+      document.getElementById("bandwidthReadout").textContent =
+        `hx = ${hx.toFixed(2)}, hy = ${hy.toFixed(3)}`;
+
+      // Evaluate 2D KDE on high-res 90x90 grid
+      const nx = 90, ny = 90;
+      const xGrid = Array.from({ length: nx }, (_, i) => xMin + (i / (nx - 1)) * (xMax - xMin));
+      const yGrid = Array.from({ length: ny }, (_, i) => yMin + (i / (ny - 1)) * (yMax - yMin));
+      const kde2d = evaluate2DKDE(activeRows, xGrid, yGrid, hx, hy);
+
+      // Save cache for cursor hover inspection
+      state.kdeCache = {
+        mainX, mainY, mainW, mainH,
+        xMin, xMax, yMin, yMax,
+        nx, ny, xGrid, yGrid,
+        kde2d, activeRows, xToPx, yToPx, pxToX, pxToY
+      };
+
+      // --- A. RENDER 2D HEATMAP (OFFSCREEN BILINEAR SCALING) ---
+      if (state.showHeatmap && kde2d.maxDensity > 0) {
+        const offCanvas = document.createElement("canvas");
+        offCanvas.width = nx;
+        offCanvas.height = ny;
+        const offCtx = offCanvas.getContext("2d");
+        const imgData = offCtx.createImageData(nx, ny);
+        for (let iy = 0; iy < ny; iy++) {
+          const canvasRow = ny - 1 - iy; // Flip Y for canvas top-down coordinates
+          for (let ix = 0; ix < nx; ix++) {
+            const val = kde2d.grid[iy * nx + ix] / kde2d.maxDensity;
+            const [r, g, b] = samplePalette(Math.pow(val, 0.78), state.palette);
+            const idx = (canvasRow * nx + ix) * 4;
+            imgData.data[idx] = r;
+            imgData.data[idx + 1] = g;
+            imgData.data[idx + 2] = b;
+            imgData.data[idx + 3] = val < 0.015 ? Math.round(val * 12000) : 235;
+          }
+        }
+        offCtx.putImageData(imgData, 0, 0);
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(offCanvas, mainX, mainY, mainW, mainH);
+        ctx.restore();
+      }
+
+      // --- B. GRIDLINES INSIDE MAIN 2D PANEL ---
+      const xTicks = generateNiceTicks(xMin, xMax, 6);
+      const yTicks = generateNiceTicks(yMin, yMax, 6);
+
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
+      ctx.lineWidth = 1;
+      xTicks.forEach(t => {
+        const px = xToPx(t);
+        ctx.beginPath();
+        ctx.moveTo(px, mainY);
+        ctx.lineTo(px, mainY + mainH);
+        ctx.stroke();
+      });
+      yTicks.forEach(t => {
+        const py = yToPx(t);
+        ctx.beginPath();
+        ctx.moveTo(mainX, py);
+        ctx.lineTo(mainX + mainW, py);
+        ctx.stroke();
+      });
+
+      // --- C. MARCHING SQUARES ISO-DENSITY CONTOURS ---
+      if (state.showContours && kde2d.maxDensity > 0) {
+        drawMarchingSquaresContours(
+          ctx, kde2d.grid, nx, ny, kde2d.maxDensity,
+          state.contourLevels, mainX, mainY, mainW, mainH
+        );
+      }
+
+      // --- D. SCATTER OVERLAY POINTS COLORED BY SUBGROUP ---
+      if (state.showScatter) {
+        subgroups.forEach(sg => {
+          if (!state.activeSubgroups.has(sg.name)) return;
+          const pts = subgroupPoints.get(sg.name) || [];
+          ctx.fillStyle = sg.color.stroke;
+          ctx.strokeStyle = "#060b16";
+          ctx.lineWidth = 1.2;
+          pts.forEach(pt => {
+            const px = xToPx(pt.x);
+            const py = yToPx(pt.y);
+            ctx.beginPath();
+            ctx.arc(px, py, 3.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          });
+        });
+      }
+
+      // --- E. 2D JOINT MODE CROSSHAIR (x*, y*) ---
+      if (state.showModeCrosshair && kde2d.maxDensity > 0) {
+        const mx = xToPx(kde2d.modeX);
+        const my = yToPx(kde2d.modeY);
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.75)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(mx, mainY);
+        ctx.lineTo(mx, mainY + mainH);
+        ctx.moveTo(mainX, my);
+        ctx.lineTo(mainX + mainW, my);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Target bullseye
+        ctx.fillStyle = "#fbbf24";
+        ctx.strokeStyle = "#060b16";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(mx, my, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Mode label badge
+        const badgeText = `Mode (${kde2d.modeX.toFixed(1)}, ${kde2d.modeY.toFixed(2)})`;
+        ctx.font = "600 10px 'JetBrains Mono', monospace";
+        const tw = ctx.measureText(badgeText).width + 10;
+        const bx = Math.min(mainX + mainW - tw - 4, mx + 8);
+        const by = Math.max(mainY + 4, my - 20);
+        ctx.fillStyle = "rgba(13, 22, 40, 0.9)";
+        ctx.fillRect(bx, by, tw, 16);
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.6)";
+        ctx.strokeRect(bx, by, tw, 16);
+        ctx.fillStyle = "#fcd34d";
+        ctx.textAlign = "left";
+        ctx.fillText(badgeText, bx + 5, by + 11.5);
+        ctx.restore();
+      }
+
+      // --- F. TOP MARGINAL PANEL (1D KDE + HISTOGRAM FOR X) ---
+      renderTopMarginal(
+        ctx, mainX, padTop, mainW, topMarginalH,
+        xGrid, xMin, xMax, hx, subgroups, subgroupPoints, xToPx
+      );
+
+      // --- G. RIGHT MARGINAL PANEL (ROTATED 1D KDE + HISTOGRAM FOR Y) ---
+      renderRightMarginal(
+        ctx, mainX + mainW + gap, mainY, rightMarginalW, mainH,
+        yGrid, yMin, yMax, hy, subgroups, subgroupPoints, yToPx
+      );
+
+      // --- H. PANEL BORDERS & AXIS LABELS ---
+      ctx.strokeStyle = "#1e2f4d";
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(mainX, mainY, mainW, mainH);
+
+      // X-Axis Ticks & Title
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "11px 'JetBrains Mono', monospace";
+      ctx.textAlign = "center";
+      xTicks.forEach(t => {
+        const px = xToPx(t);
+        ctx.beginPath();
+        ctx.moveTo(px, mainY + mainH);
+        ctx.lineTo(px, mainY + mainH + 5);
+        ctx.strokeStyle = "#334155";
+        ctx.stroke();
+        ctx.fillText(formatTick(t), px, mainY + mainH + 18);
+      });
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "600 12px Inter, sans-serif";
+      ctx.fillText(
+        `${xMeta.label}${xMeta.unit ? ` [${xMeta.unit}]` : ""}`,
+        mainX + mainW / 2,
+        height - 8
+      );
+
+      // Y-Axis Ticks & Rotated Title
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "11px 'JetBrains Mono', monospace";
+      ctx.textAlign = "right";
+      yTicks.forEach(t => {
+        const py = yToPx(t);
+        ctx.beginPath();
+        ctx.moveTo(mainX - 5, py);
+        ctx.lineTo(mainX, py);
+        ctx.strokeStyle = "#334155";
+        ctx.stroke();
+        ctx.fillText(formatTick(t), mainX - 8, py + 3.5);
+      });
+
+      ctx.save();
+      ctx.translate(16, mainY + mainH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "600 12px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`${yMeta.label}${yMeta.unit ? ` [${yMeta.unit}]` : ""}`, 0, 0);
+      ctx.restore();
+
+      // Render colorbar legend strip
+      renderColorbar();
+    }
+
+    function renderTopMarginal(ctx, boxX, boxY, boxW, boxH, xGrid, xMin, xMax, hx, subgroups, subgroupPoints, xToPx) {
+      ctx.fillStyle = "rgba(13, 22, 40, 0.55)";
+      ctx.fillRect(boxX, boxY, boxW, boxH);
+      ctx.strokeStyle = "#1e2f4d";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+      const curves = [];
+      let maxDens = 1e-6;
+      const numBins = 18;
+      const binWidth = (xMax - xMin) / numBins;
+
+      subgroups.forEach(sg => {
+        if (!state.activeSubgroups.has(sg.name)) return;
+        const vals = (subgroupPoints.get(sg.name) || []).map(p => p.x);
+        if (!vals.length) return;
+        const dens = evaluate1DKDE(vals, xGrid, hx);
+        dens.forEach(d => { if (d > maxDens) maxDens = d; });
+
+        const bins = new Array(numBins).fill(0);
+        vals.forEach(v => {
+          const idx = Math.min(numBins - 1, Math.max(0, Math.floor((v - xMin) / binWidth)));
+          bins[idx]++;
+        });
+        const histDens = bins.map(c => c / (vals.length * binWidth));
+        histDens.forEach(d => { if (d > maxDens) maxDens = d; });
+
+        curves.push({ sg, dens, histDens, mean: computeStats(vals).mean });
+      });
+
+      const scaleY = (d) => boxY + boxH - (d / (maxDens * 1.12)) * (boxH - 8);
+
+      curves.forEach(({ sg, dens, histDens, mean }) => {
+        if (state.showHistograms) {
+          ctx.fillStyle = sg.color.fill;
+          for (let b = 0; b < numBins; b++) {
+            const x0 = xToPx(xMin + b * binWidth);
+            const x1 = xToPx(xMin + (b + 1) * binWidth);
+            const yTop = scaleY(histDens[b]);
+            ctx.fillRect(x0 + 1, yTop, Math.max(1, x1 - x0 - 2), boxY + boxH - yTop);
+          }
+        }
+
+        // KDE curve fill + stroke
+        ctx.beginPath();
+        ctx.moveTo(xToPx(xGrid[0]), boxY + boxH);
+        xGrid.forEach((gx, idx) => ctx.lineTo(xToPx(gx), scaleY(dens[idx])));
+        ctx.lineTo(xToPx(xGrid[xGrid.length - 1]), boxY + boxH);
+        ctx.closePath();
+        ctx.fillStyle = sg.color.fill;
+        ctx.fill();
+
+        ctx.beginPath();
+        xGrid.forEach((gx, idx) => {
+          const px = xToPx(gx);
+          const py = scaleY(dens[idx]);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.strokeStyle = sg.color.stroke;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Mean vertical dashed indicator
+        const mx = xToPx(mean);
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = sg.color.stroke;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(mx, boxY + 4);
+        ctx.lineTo(mx, boxY + boxH);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      ctx.fillStyle = "#64748b";
+      ctx.font = "10px 'JetBrains Mono', monospace";
+      ctx.textAlign = "left";
+      ctx.fillText("P(X) Marginal", boxX + 8, boxY + 13);
+    }
+
+    function renderRightMarginal(ctx, boxX, boxY, boxW, boxH, yGrid, yMin, yMax, hy, subgroups, subgroupPoints, yToPx) {
+      ctx.fillStyle = "rgba(13, 22, 40, 0.55)";
+      ctx.fillRect(boxX, boxY, boxW, boxH);
+      ctx.strokeStyle = "#1e2f4d";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+      const curves = [];
+      let maxDens = 1e-6;
+      const numBins = 18;
+      const binWidth = (yMax - yMin) / numBins;
+
+      subgroups.forEach(sg => {
+        if (!state.activeSubgroups.has(sg.name)) return;
+        const vals = (subgroupPoints.get(sg.name) || []).map(p => p.y);
+        if (!vals.length) return;
+        const dens = evaluate1DKDE(vals, yGrid, hy);
+        dens.forEach(d => { if (d > maxDens) maxDens = d; });
+
+        const bins = new Array(numBins).fill(0);
+        vals.forEach(v => {
+          const idx = Math.min(numBins - 1, Math.max(0, Math.floor((v - yMin) / binWidth)));
+          bins[idx]++;
+        });
+        const histDens = bins.map(c => c / (vals.length * binWidth));
+        histDens.forEach(d => { if (d > maxDens) maxDens = d; });
+
+        curves.push({ sg, dens, histDens, mean: computeStats(vals).mean });
+      });
+
+      const scaleX = (d) => boxX + (d / (maxDens * 1.12)) * (boxW - 8);
+
+      curves.forEach(({ sg, dens, histDens, mean }) => {
+        if (state.showHistograms) {
+          ctx.fillStyle = sg.color.fill;
+          for (let b = 0; b < numBins; b++) {
+            const y0 = yToPx(yMin + (b + 1) * binWidth);
+            const y1 = yToPx(yMin + b * binWidth);
+            const xRight = scaleX(histDens[b]);
+            ctx.fillRect(boxX, y0 + 1, xRight - boxX, Math.max(1, y1 - y0 - 2));
+          }
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(boxX, yToPx(yGrid[0]));
+        yGrid.forEach((gy, idx) => ctx.lineTo(scaleX(dens[idx]), yToPx(gy)));
+        ctx.lineTo(boxX, yToPx(yGrid[yGrid.length - 1]));
+        ctx.closePath();
+        ctx.fillStyle = sg.color.fill;
+        ctx.fill();
+
+        ctx.beginPath();
+        yGrid.forEach((gy, idx) => {
+          const px = scaleX(dens[idx]);
+          const py = yToPx(gy);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.strokeStyle = sg.color.stroke;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Horizontal mean indicator
+        const my = yToPx(mean);
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = sg.color.stroke;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(boxX, my);
+        ctx.lineTo(boxX + boxW - 4, my);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      ctx.save();
+      ctx.translate(boxX + boxW - 8, boxY + 10);
+      ctx.rotate(Math.PI / 2);
+      ctx.fillStyle = "#64748b";
+      ctx.font = "10px 'JetBrains Mono', monospace";
+      ctx.textAlign = "left";
+      ctx.fillText("P(Y) Marginal", 0, 0);
+      ctx.restore();
+    }
+
+    /**
+     * Marching Squares Iso-Contour Extraction & Rendering
+     */
+    function drawMarchingSquaresContours(ctx, grid, nx, ny, maxVal, numLevels, mainX, mainY, mainW, mainH) {
+      const cellW = mainW / (nx - 1);
+      const cellH = mainH / (ny - 1);
+
+      for (let lvl = 1; lvl <= numLevels; lvl++) {
+        const frac = lvl / (numLevels + 1);
+        const threshold = frac * maxVal;
+        const isMajor = lvl % 3 === 0;
+        ctx.strokeStyle = isMajor ? "rgba(255, 255, 255, 0.55)" : "rgba(226, 232, 240, 0.25)";
+        ctx.lineWidth = isMajor ? 1.25 : 0.75;
+        ctx.beginPath();
+
+        for (let iy = 0; iy < ny - 1; iy++) {
+          for (let ix = 0; ix < nx - 1; ix++) {
+            const v00 = grid[iy * nx + ix];
+            const v10 = grid[iy * nx + (ix + 1)];
+            const v11 = grid[(iy + 1) * nx + (ix + 1)];
+            const v01 = grid[(iy + 1) * nx + ix];
+
+            let stateIdx = 0;
+            if (v00 >= threshold) stateIdx |= 1;
+            if (v10 >= threshold) stateIdx |= 2;
+            if (v11 >= threshold) stateIdx |= 4;
+            if (v01 >= threshold) stateIdx |= 8;
+            if (stateIdx === 0 || stateIdx === 15) continue;
+
+            const interp = (a, b) => (Math.abs(b - a) < 1e-12 ? 0.5 : (threshold - a) / (b - a));
+            const top = [mainX + (ix + interp(v01, v11)) * cellW, mainY + mainH - (iy + 1) * cellH];
+            const bottom = [mainX + (ix + interp(v00, v10)) * cellW, mainY + mainH - iy * cellH];
+            const left = [mainX + ix * cellW, mainY + mainH - (iy + interp(v00, v01)) * cellH];
+            const right = [mainX + (ix + 1) * cellW, mainY + mainH - (iy + interp(v10, v11)) * cellH];
+
+            const segs = [];
+            switch (stateIdx) {
+              case 1: case 14: segs.push([bottom, left]); break;
+              case 2: case 13: segs.push([bottom, right]); break;
+              case 3: case 12: segs.push([left, right]); break;
+              case 4: case 11: segs.push([top, right]); break;
+              case 5: segs.push([bottom, left], [top, right]); break;
+              case 6: case 9: segs.push([bottom, top]); break;
+              case 7: case 8: segs.push([top, left]); break;
+              case 10: segs.push([bottom, right], [top, left]); break;
+            }
+            segs.forEach(([p1, p2]) => {
+              ctx.moveTo(p1[0], p1[1]);
+              ctx.lineTo(p2[0], p2[1]);
+            });
+          }
+        }
+        ctx.stroke();
+      }
+    }
+
+    function renderColorbar() {
+      const cb = document.getElementById("colorbarCanvas");
+      const ctx = cb.getContext("2d");
+      for (let x = 0; x < cb.width; x++) {
+        const [r, g, b] = samplePalette(x / (cb.width - 1), state.palette);
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+        ctx.fillRect(x, 0, 1, cb.height);
+      }
+    }
+
+    function generateNiceTicks(min, max, count) {
+      const span = max - min;
+      if (span <= 0) return [min];
+      const roughStep = span / count;
+      const mag = Math.pow(10, Math.floor(Math.log10(roughStep)));
+      const norm = roughStep / mag;
+      let step = mag;
+      if (norm > 5) step = 10 * mag;
+      else if (norm > 2) step = 5 * mag;
+      else if (norm > 1) step = 2 * mag;
+
+      const ticks = [];
+      const start = Math.ceil(min / step) * step;
+      for (let v = start; v <= max + step * 0.001; v += step) {
+        ticks.push(+v.toFixed(6));
+      }
+      return ticks;
+    }
+
+    function formatTick(val) {
+      if (Math.abs(val) >= 100) return val.toFixed(0);
+      if (Math.abs(val) >= 10) return val.toFixed(1);
+      return val.toFixed(2);
+    }
+
+    /**
+     * ============================================================================
+     * 6. STATISTICAL SUMMARY CARDS & CONDITIONAL TABLE UPDATER
+     * ============================================================================
+     */
+    function updateStatisticalSummaries() {
+      const subgroups = getSubgroupDefinitions();
+      const activeRows = state.data.filter(r => state.activeSubgroups.has(classifyRow(r, state.groupingMode)));
+      const xs = activeRows.map(r => Number(r[state.xVar])).filter(v => !isNaN(v));
+      const ys = activeRows.map(r => Number(r[state.yVar])).filter(v => !isNaN(v));
+
+      const { pearson, spearman } = computeCorrelations(xs, ys);
+      const pEl = document.getElementById("statPearson");
+      pEl.textContent = `${pearson >= 0 ? "+" : ""}${pearson.toFixed(3)}`;
+      pEl.className = `text-2xl font-bold font-mono ${pearson >= 0.4 ? "text-cyan-300" : pearson <= -0.4 ? "text-amber-300" : "text-slate-200"}`;
+      document.getElementById("statSpearman").textContent = `ρ = ${spearman >= 0 ? "+" : ""}${spearman.toFixed(3)}`;
+
+      const absR = Math.abs(pearson);
+      const strength = absR >= 0.7 ? "Strong" : absR >= 0.4 ? "Moderate" : absR >= 0.2 ? "Weak" : "Negligible";
+      const dir = pearson >= 0 ? "positive" : "negative";
+      document.getElementById("statCouplingDesc").textContent =
+        `${strength} ${dir} bivariate coupling across ${activeRows.length} active records.`;
+
+      // Mode readout from KDE cache
+      if (state.kdeCache && state.kdeCache.kde2d) {
+        const { modeX, modeY, maxDensity } = state.kdeCache.kde2d;
+        document.getElementById("statModeCoords").textContent = `(${modeX.toFixed(2)}, ${modeY.toFixed(2)})`;
+        document.getElementById("statPeakDensity").textContent =
+          `Peak joint probability density f(x*,y*) = ${maxDensity.toFixed(4)}`;
+      }
+
+      // Sea-state composition card
+      const swellCount = activeRows.filter(r => Number(r.swell_wave_height_m) > Number(r.wind_wave_height_m) * 1.38).length;
+      const swellPct = activeRows.length ? Math.round((swellCount / activeRows.length) * 100) : 0;
+      const hsVals = activeRows.map(r => Number(r.wave_height_m)).filter(v => !isNaN(v));
+      const meanHs = hsVals.length ? computeStats(hsVals).mean : 0;
+
+      document.getElementById("statRegimeSplit").textContent = `${swellPct}% Swell`;
+      document.getElementById("statMeanHs").textContent = `Mean Hs: ${meanHs.toFixed(2)} m`;
+      document.getElementById("statRegimeNote").textContent =
+        `${100 - swellPct}% wind-wave active hours • Coastal Arabian Sea energy balance.`;
+
+      // Update Conditional Summary Table
+      const xMeta = state.varMeta[state.xVar] || { short: state.xVar, unit: "" };
+      const yMeta = state.varMeta[state.yVar] || { short: state.yVar, unit: "" };
+      document.getElementById("tblXMeanHeader").textContent = `${xMeta.short} Mean ± SD`;
+      document.getElementById("tblXMedHeader").textContent = `${xMeta.short} Med (IQR)`;
+      document.getElementById("tblYMeanHeader").textContent = `${yMeta.short} Mean ± SD`;
+      document.getElementById("tblYMedHeader").textContent = `${yMeta.short} Med (IQR)`;
+
+      const tbody = document.getElementById("summaryTableBody");
+      tbody.innerHTML = "";
+
+      subgroups.forEach(sg => {
+        const rows = state.data.filter(r => classifyRow(r, state.groupingMode) === sg.name);
+        const sX = computeStats(rows.map(r => Number(r[state.xVar])).filter(v => !isNaN(v)));
+        const sY = computeStats(rows.map(r => Number(r[state.yVar])).filter(v => !isNaN(v)));
+        const isActive = state.activeSubgroups.has(sg.name);
+
+        const tr = document.createElement("tr");
+        tr.className = isActive ? "text-slate-200" : "text-slate-500 opacity-50";
+        tr.innerHTML = `
+          <td class="py-2 pr-3 font-sans font-medium flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${sg.color.stroke}"></span>
+            <span>${sg.name}</span>
+          </td>
+          <td class="py-2 px-3">${rows.length}</td>
+          <td class="py-2 px-3">${sX.mean.toFixed(2)} ± ${sX.sd.toFixed(2)}</td>
+          <td class="py-2 px-3">${sX.median.toFixed(2)} (${sX.iqr.toFixed(2)})</td>
+          <td class="py-2 px-3">${sY.mean.toFixed(2)} ± ${sY.sd.toFixed(2)}</td>
+          <td class="py-2 pl-3">${sY.median.toFixed(2)} (${sY.iqr.toFixed(2)})</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 7. UI CONTROLS, HOVER TOOLTIP & CSV IMPORT / EXPORT
+     * ============================================================================
+     */
+    function populateVariableDropdowns() {
+      const xSel = document.getElementById("xVarSelect");
+      const ySel = document.getElementById("yVarSelect");
+      xSel.innerHTML = "";
+      ySel.innerHTML = "";
+
+      Object.entries(state.varMeta).forEach(([key, meta]) => {
+        const text = `${meta.label}${meta.unit ? ` (${meta.unit})` : ""}`;
+        xSel.add(new Option(text, key));
+        ySel.add(new Option(text, key));
+      });
+
+      if (!state.varMeta[state.xVar]) state.xVar = Object.keys(state.varMeta)[0];
+      if (!state.varMeta[state.yVar]) state.yVar = Object.keys(state.varMeta)[1] || state.xVar;
+      xSel.value = state.xVar;
+      ySel.value = state.yVar;
+    }
+
+    function rebuildSubgroupCheckboxes() {
+      const subgroups = getSubgroupDefinitions();
+      state.activeSubgroups = new Set(subgroups.map(s => s.name));
+
+      const listEl = document.getElementById("subgroupFilterList");
+      const legendEl = document.getElementById("activeLegendItems");
+      listEl.innerHTML = "";
+      legendEl.innerHTML = "";
+
+      subgroups.forEach(sg => {
+        const row = document.createElement("label");
+        row.className = "flex items-center justify-between bg-bathyal/80 hover:bg-bathyal px-3 py-2 rounded-xl border border-borderOcean cursor-pointer transition";
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5">
+            <input type="checkbox" checked data-sg="${sg.name}" class="sg-checkbox accent-cyan-400 rounded" />
+            <span class="w-2.5 h-2.5 rounded-full" style="background:${sg.color.stroke}"></span>
+            <span class="text-xs font-medium text-slate-200">${sg.name}</span>
+          </div>
+          <span class="text-[11px] font-mono px-2 py-0.5 rounded-full border ${sg.color.badge}">
+            n = ${sg.count}
+          </span>
+        `;
+        listEl.appendChild(row);
+
+        const leg = document.createElement("div");
+        leg.className = "flex items-center gap-1.5 text-slate-300";
+        leg.innerHTML = `
+          <span class="w-2.5 h-2.5 rounded-full" style="background:${sg.color.stroke}"></span>
+          <span>${sg.name}</span>
+        `;
+        legendEl.appendChild(leg);
+      });
+
+      document.querySelectorAll(".sg-checkbox").forEach(cb => {
+        cb.addEventListener("change", (e) => {
+          const name = e.target.getAttribute("data-sg");
+          if (e.target.checked) state.activeSubgroups.add(name);
+          else state.activeSubgroups.delete(name);
+          refreshAll();
+        });
+      });
+    }
+
+    function refreshAll() {
+      renderJointVisualization();
+      updateStatisticalSummaries();
+    }
+
+    function showToast(msg) {
+      const banner = document.getElementById("toastBanner");
+      document.getElementById("toastMessage").textContent = msg;
+      banner.classList.remove("hidden");
+      requestAnimationFrame(() => {
+        banner.classList.remove("translate-y-2", "opacity-0");
+      });
+      setTimeout(() => {
+        banner.classList.add("translate-y-2", "opacity-0");
+        setTimeout(() => banner.classList.add("hidden"), 300);
+      }, 3200);
+    }
+
+    function setupCanvasHoverProbe() {
+      const canvas = document.getElementById("jointPlotCanvas");
+      const tooltip = document.getElementById("hoverTooltip");
+      const container = document.getElementById("canvasContainer");
+
+      canvas.addEventListener("mousemove", (e) => {
+        const cache = state.kdeCache;
+        if (!cache) return;
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+
+        if (mx < cache.mainX || mx > cache.mainX + cache.mainW || my < cache.mainY || my > cache.mainY + cache.mainH) {
+          tooltip.classList.add("hidden");
+          return;
+        }
+
+        const xVal = cache.pxToX(mx);
+        const yVal = cache.pxToY(my);
+
+        // Interpolate local 2D KDE density
+        const fx = ((xVal - cache.xMin) / (cache.xMax - cache.xMin)) * (cache.nx - 1);
+        const fy = ((yVal - cache.yMin) / (cache.yMax - cache.yMin)) * (cache.ny - 1);
+        const ix = Math.min(cache.nx - 1, Math.max(0, Math.round(fx)));
+        const iy = Math.min(cache.ny - 1, Math.max(0, Math.round(fy)));
+        const dens = cache.kde2d.grid[iy * cache.nx + ix] || 0;
+
+        // Find nearest data point
+        let nearest = null;
+        let minDist2 = Infinity;
+        cache.activeRows.forEach(pt => {
+          const dx = (pt.x - xVal) / (cache.xMax - cache.xMin);
+          const dy = (pt.y - yVal) / (cache.yMax - cache.yMin);
+          const d2 = dx * dx + dy * dy;
+          if (d2 < minDist2) {
+            minDist2 = d2;
+            nearest = pt;
+          }
+        });
+
+        const xMeta = state.varMeta[state.xVar] || { short: state.xVar, unit: "" };
+        const yMeta = state.varMeta[state.yVar] || { short: state.yVar, unit: "" };
+
+        document.getElementById("ttDensity").textContent = `f(x,y) = ${dens.toFixed(4)}`;
+        document.getElementById("ttXLabel").textContent = `${xMeta.short}:`;
+        document.getElementById("ttXVal").textContent = `${xVal.toFixed(2)} ${xMeta.unit}`;
+        document.getElementById("ttYLabel").textContent = `${yMeta.short}:`;
+        document.getElementById("ttYVal").textContent = `${yVal.toFixed(2)} ${yMeta.unit}`;
+
+        if (nearest) {
+          document.getElementById("ttNearestRegime").textContent = nearest.sgName;
+          document.getElementById("ttNearestTime").textContent = nearest.raw.timestamp_ist || "Record";
+          const hs = nearest.raw.wave_height_m !== undefined ? `Hs: ${nearest.raw.wave_height_m}m` : `${yMeta.short}: ${nearest.y}`;
+          const ws = nearest.raw.wind_speed_10m_kmh !== undefined ? `Wind: ${nearest.raw.wind_speed_10m_kmh} km/h` : `${xMeta.short}: ${nearest.x}`;
+          const tp = nearest.raw.swell_wave_period_s !== undefined ? `Swell Tp: ${nearest.raw.swell_wave_period_s}s` : "";
+          document.getElementById("ttNearestDetails").textContent = [hs, ws, tp].filter(Boolean).join(" • ");
+        }
+
+        tooltip.classList.remove("hidden");
+        const ttW = tooltip.offsetWidth;
+        const ttH = tooltip.offsetHeight;
+        const leftPos = mx + 16 + ttW > container.clientWidth ? mx - ttW - 14 : mx + 16;
+        const topPos = my + 16 + ttH > container.clientHeight ? my - ttH - 14 : my + 16;
+        tooltip.style.left = `${Math.max(8, leftPos)}px`;
+        tooltip.style.top = `${Math.max(8, topPos)}px`;
+      });
+
+      canvas.addEventListener("mouseleave", () => {
+        tooltip.classList.add("hidden");
+      });
+    }
+
+    function parseUploadedCSV(csvText) {
+      const lines = csvText.trim().split(/\r?\n/).filter(Boolean);
+      if (lines.length < 5) {
+        showToast("CSV must contain a header and at least 5 rows.");
+        return;
+      }
+      const headers = lines[0].split(",").map(h => h.trim().replace(/^"|"$/g, ""));
+      const rows = [];
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(",");
+        if (cols.length < headers.length) continue;
+        const obj = {};
+        headers.forEach((h, idx) => {
+          const raw = (cols[idx] || "").trim().replace(/^"|"$/g, "");
+          const num = Number(raw);
+          obj[h] = raw !== "" && !isNaN(num) ? num : raw;
+        });
+        rows.push(obj);
+      }
+
+      // Detect numeric columns
+      const numericMeta = {};
+      headers.forEach(h => {
+        if (["latitude", "longitude", "hour"].includes(h)) return;
+        const validNums = rows.filter(r => typeof r[h] === "number" && !isNaN(r[h]));
+        if (validNums.length >= Math.max(4, rows.length * 0.5)) {
+          numericMeta[h] = VARIABLE_METADATA[h] || { label: h, unit: "", short: h.slice(0, 14) };
+        }
+      });
+
+      const keys = Object.keys(numericMeta);
+      if (keys.length < 2) {
+        showToast("Uploaded CSV needs at least 2 numeric columns.");
+        return;
+      }
+
+      state.data = rows;
+      state.isCustomData = true;
+      state.varMeta = numericMeta;
+      state.xVar = keys[0];
+      state.yVar = keys[1];
+      state.groupingMode = "all";
+      document.getElementById("groupingModeSelect").value = "all";
+      document.getElementById("datasetBadge").textContent = `${rows.length} Custom Rows • Uploaded CSV`;
+      document.getElementById("resetDataBtn").classList.remove("hidden");
+
+      populateVariableDropdowns();
+      rebuildSubgroupCheckboxes();
+      refreshAll();
+      showToast(`Loaded ${rows.length} rows and ${keys.length} numeric variables.`);
+    }
+
+    function downloadActiveCSV() {
+      if (!state.data.length) return;
+      const headers = Object.keys(state.data[0]).filter(k => k !== "hour");
+      const csvLines = [
+        headers.join(","),
+        ...state.data.map(row => headers.map(h => row[h]).join(","))
+      ];
+      const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = state.isCustomData ? "custom_marine_dataset.csv" : "arabian_sea_wave_wind_168h.csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("CSV file downloaded.");
+    }
+
+    /**
+     * ============================================================================
+     * 8. EVENT LISTENERS & INITIALIZATION
+     * ============================================================================
+     */
+    window.addEventListener("DOMContentLoaded", () => {
+      populateVariableDropdowns();
+      rebuildSubgroupCheckboxes();
+      setupCanvasHoverProbe();
+      refreshAll();
+
+      document.getElementById("xVarSelect").addEventListener("change", (e) => {
+        state.xVar = e.target.value;
+        refreshAll();
+      });
+
+      document.getElementById("yVarSelect").addEventListener("change", (e) => {
+        state.yVar = e.target.value;
+        refreshAll();
+      });
+
+      document.getElementById("swapAxesBtn").addEventListener("click", () => {
+        const tmp = state.xVar;
+        state.xVar = state.yVar;
+        state.yVar = tmp;
+        document.getElementById("xVarSelect").value = state.xVar;
+        document.getElementById("yVarSelect").value = state.yVar;
+        refreshAll();
+      });
+
+      document.querySelectorAll(".preset-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const x = btn.getAttribute("data-x");
+          const y = btn.getAttribute("data-y");
+          if (state.varMeta[x] && state.varMeta[y]) {
+            state.xVar = x;
+            state.yVar = y;
+            document.getElementById("xVarSelect").value = x;
+            document.getElementById("yVarSelect").value = y;
+            document.querySelectorAll(".preset-btn").forEach(b => {
+              b.className = "preset-btn text-[11px] px-2.5 py-1 rounded-lg bg-bathyal hover:bg-slate-800 text-slate-300 border border-borderOcean transition";
+            });
+            btn.className = "preset-btn text-[11px] px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 font-medium transition";
+            refreshAll();
+          }
+        });
+      });
+
+      document.getElementById("groupingModeSelect").addEventListener("change", (e) => {
+        state.groupingMode = e.target.value;
+        rebuildSubgroupCheckboxes();
+        refreshAll();
+      });
+
+      document.getElementById("bwSlider").addEventListener("input", (e) => {
+        state.bwMultiplier = parseFloat(e.target.value);
+        document.getElementById("bwValueLabel").textContent = `${state.bwMultiplier.toFixed(2)}×`;
+        refreshAll();
+      });
+
+      document.getElementById("contourSlider").addEventListener("input", (e) => {
+        state.contourLevels = parseInt(e.target.value, 10);
+        document.getElementById("contourValueLabel").textContent = state.contourLevels;
+        refreshAll();
+      });
+
+      document.getElementById("paletteSelect").addEventListener("change", (e) => {
+        state.palette = e.target.value;
+        renderJointVisualization();
+      });
+
+      [
+        ["toggleHeatmap", "showHeatmap"],
+        ["toggleContours", "showContours"],
+        ["toggleScatter", "showScatter"],
+        ["toggleHistograms", "showHistograms"],
+        ["toggleModeCrosshair", "showModeCrosshair"]
+      ].forEach(([id, prop]) => {
+        document.getElementById(id).addEventListener("change", (e) => {
+          state[prop] = e.target.checked;
+          renderJointVisualization();
+        });
+      });
+
+      document.getElementById("csvUploadInput").addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => parseUploadedCSV(ev.target.result);
+        reader.readAsText(file);
+        e.target.value = "";
+      });
+
+      document.getElementById("resetDataBtn").addEventListener("click", () => {
+        state.data = DEFAULT_DATA;
+        state.isCustomData = false;
+        state.varMeta = { ...VARIABLE_METADATA };
+        state.xVar = "wind_speed_10m_kmh";
+        state.yVar = "wave_height_m";
+        state.groupingMode = "regime";
+        document.getElementById("groupingModeSelect").value = "regime";
+        document.getElementById("datasetBadge").textContent = "168 Hourly Records • 10.00°N, 76.00°E";
+        document.getElementById("resetDataBtn").classList.add("hidden");
+        populateVariableDropdowns();
+        rebuildSubgroupCheckboxes();
+        refreshAll();
+        showToast("Restored default 168-row Arabian Sea dataset.");
+      });
+
+      document.getElementById("downloadCsvBtn").addEventListener("click", downloadActiveCSV);
+
+      window.addEventListener("resize", () => {
+        renderJointVisualization();
+      });
+    });
+  </script>
+</body>
+</html>
