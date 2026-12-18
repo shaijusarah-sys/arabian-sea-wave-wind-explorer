@@ -1,2 +1,2 @@
 # arabian-sea-wave-wind-explorer
-Interactive explorer of joint probability density for wave height and wind speed in the Arabian Sea.
+Interactive joint probability density explorer for wave height and wind speed off Kerala (Arabian Sea): 2D KDE, contours, marginals, regime stratification. Illustrative dataset; CSV upload supported.
